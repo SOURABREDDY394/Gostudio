@@ -78,6 +78,7 @@ export default function Page() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [resuming, setResuming] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [draft, setDraft] = useState<string | undefined>();
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateTurn = useCallback((localId: string, patch: Partial<Turn>) => {
@@ -274,13 +275,9 @@ export default function Page() {
   return (
     <main className="layout">
       <header className="app-header">
-        <div className="logo-mark" aria-hidden="true">✦</div>
-        <div>
-          <h1>Creative Agent</h1>
-          <p className="tagline">Describe a goal — the agent plans, generates, and refines images and videos.</p>
-        </div>
+        <h1>Creative <em>Agent</em></h1>
         <div className="spacer" />
-        <span className={`status-chip${busy ? " working" : waiting ? " waiting" : ""}`}>
+        <span className={`status-line${busy ? " working" : waiting ? " waiting" : ""}`}>
           <span className="dot" />
           {busy ? "Agent working" : waiting ? "Waiting for you" : "Ready"}
         </span>
@@ -332,28 +329,29 @@ export default function Page() {
         </div>
       ) : turns.length === 0 ? (
         <section className="hero">
-          <h2>What do you want to <em>create</em> today?</h2>
+          <p className="kicker">Images · Video · Sound</p>
+          <h2>Describe it. <em>Watch it</em> get made.</h2>
           <p>
-            Give the agent a goal in plain words. It picks the models, writes the
-            prompts, and shows its work as it goes — then you refine the result
-            in the same thread, like talking to a designer.
+            Give the agent a goal in plain words. It chooses the models, writes
+            the prompts and shows its work as it goes. Then refine the result
+            in the same thread, the way you would talk to a designer.
           </p>
-          <div className="hero-steps">
-            <div className="hero-step">
-              <span className="num">1</span>
-              <b>Describe the goal</b>
-              <span>“Product photo of a sneaker on a neon street” — or attach a reference image.</span>
-            </div>
-            <div className="hero-step">
-              <span className="num">2</span>
-              <b>Watch it work</b>
-              <span>Plans, model choices and progress stream into the thread. Big spends ask first.</span>
-            </div>
-            <div className="hero-step">
-              <span className="num">3</span>
-              <b>Refine &amp; download</b>
-              <span>“Make it warmer”, animate an image, or download the final result.</span>
-            </div>
+          <div className="examples">
+            <h3>Start with one of these</h3>
+            {[
+              ["A product photograph", "Sneaker on a wet street at night, cinematic light", "Product photo of a sneaker on a neon-lit street, cinematic"],
+              ["Four logo directions", "For a coffee brand called Ember — quiet, minimal", "Logo concepts for a coffee brand called Ember, minimal, 4 options"],
+              ["A five-second film", "Waves at sunset, shot from a drone", "A 5-second video of waves crashing at sunset, drone shot"],
+              ["Rework your own photo", "Attach a reference and ask for a watercolor", "Turn my uploaded photo into a watercolor illustration"],
+            ].map(([what, how, goal], i) => (
+              <button key={goal} type="button" className="example" onClick={() => setDraft(goal)}>
+                <span className="no">{String(i + 1).padStart(2, "0")}</span>
+                <span>
+                  <span className="what">{what}</span>
+                  <span className="how">{how}</span>
+                </span>
+              </button>
+            ))}
           </div>
         </section>
       ) : null}
@@ -413,6 +411,7 @@ export default function Page() {
         </p>
       ) : null}
       <Composer
+        draft={draft}
         busy={busy}
         settings={settings}
         onSettings={setSettings}

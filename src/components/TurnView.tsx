@@ -33,6 +33,7 @@ export function TurnView({
   return (
     <section className="turn">
       <div className="user-bubble">
+        <span className="who">You</span>
         {turn.imageUrls.map((url) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={url} src={url} alt="Reference" className="thumb" />
@@ -49,6 +50,7 @@ export function TurnView({
 
       {snap ? (
         <div className="agent-turn">
+          <span className="who">Agent</span>
           <ActivityTimeline snapshot={snap} />
           {snap.output.map((item) => {
             switch (item.type) {

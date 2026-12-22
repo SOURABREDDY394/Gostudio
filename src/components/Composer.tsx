@@ -1,14 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChatSettings } from "@/lib/types";
 
-const STARTERS = [
-  "Product photo of a sneaker on a neon-lit street, cinematic",
-  "Logo concepts for a coffee brand called Ember, minimal, 4 options",
-  "A 5-second video of waves crashing at sunset, drone shot",
-  "Turn my uploaded photo into a watercolor illustration",
-];
 
 /**
  * Goal composer: text, reference-image attach, aspect/duration settings,
@@ -19,15 +13,22 @@ export function Composer({
   settings,
   onSettings,
   onSubmit,
+  draft,
 }: {
   busy: boolean;
   settings: ChatSettings;
   onSettings: (s: ChatSettings) => void;
   onSubmit: (text: string, files: File[]) => void;
+  draft?: string;
 }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Example goals from the empty state land here as an editable draft.
+  useEffect(() => {
+    if (draft) setText(draft);
+  }, [draft]);
 
   const submit = () => {
     if (!text.trim() || busy) return;
@@ -38,13 +39,6 @@ export function Composer({
 
   return (
     <div className="composer">
-      <div className="starters">
-        {STARTERS.map((s) => (
-          <button key={s} type="button" onClick={() => setText(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
       {files.length > 0 ? (
         <ul className="attachments" aria-label="Attached reference images">
           {files.map((f, i) => (
