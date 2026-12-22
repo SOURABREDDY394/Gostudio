@@ -18,6 +18,18 @@ export function PendingInputCard({
 }) {
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [text, setText] = useState<Record<string, string>>({});
+  const [sent, setSent] = useState<string | undefined>();
+  const answer = (label: string, ans: AgentAnswer) => {
+    setSent(label);
+    onAnswer(request.id, ans);
+  };
+  if (sent) {
+    return (
+      <div className="pending-input">
+        <p role="status">{sent}</p>
+      </div>
+    );
+  }
 
   if (request.kind === "approval") {
     return (
@@ -26,13 +38,13 @@ export function PendingInputCard({
         <div>
           <button
             type="button"
-            onClick={() => onAnswer(request.id, { kind: "approval", decision: "approve" })}
+            onClick={() => answer("Approved — the agent is carrying on below.", { kind: "approval", decision: "approve" })}
           >
             Approve
           </button>
           <button
             type="button"
-            onClick={() => onAnswer(request.id, { kind: "approval", decision: "reject" })}
+            onClick={() => answer("Rejected — tell the agent below what to change instead.", { kind: "approval", decision: "reject" })}
           >
             Reject
           </button>
@@ -55,7 +67,7 @@ export function PendingInputCard({
   };
 
   const submit = () => {
-    onAnswer(request.id, {
+    answer("Sent — the agent is carrying on below.", {
       kind: "answers",
       answers: request.questions.map((q) => ({
         question_id: q.id,

@@ -19,15 +19,21 @@ export function Composer({
   settings: ChatSettings;
   onSettings: (s: ChatSettings) => void;
   onSubmit: (text: string, files: File[]) => void;
-  draft?: string;
+  draft?: { text: string; nonce: number };
 }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
 
-  // Example goals from the empty state land here as an editable draft.
+  // Example goals land here as an editable draft, focused and ready.
+  // The nonce makes re-clicking the same example work every time.
   useEffect(() => {
-    if (draft) setText(draft);
+    if (draft) {
+      setText(draft.text);
+      textarea.current?.focus();
+      textarea.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
   }, [draft]);
 
   const submit = () => {
@@ -43,6 +49,8 @@ export function Composer({
         <ul className="attachments" aria-label="Attached reference images">
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={URL.createObjectURL(f)} alt="" className="attachment-thumb" />
               <span>{f.name}</span>
               <button
                 type="button"
@@ -56,6 +64,7 @@ export function Composer({
         </ul>
       ) : null}
       <textarea
+        ref={textarea}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -78,7 +87,7 @@ export function Composer({
           accept="image/*"
           multiple
           hidden
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+          onChange={(e) => { setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])]); e.target.value = ""; }}
         />
         <select
           aria-label="Aspect ratio"
@@ -113,8 +122,14 @@ export function Composer({
           {busy ? "Working…" : "Create"}
         </button>
       </div>
+      {settings.aspectRatio || settings.duration ? (
+        <p className="fineprint" role="status">
+          This run: {settings.aspectRatio ? `aspect ${settings.aspectRatio}` : "aspect auto"}
+          {settings.duration ? ` · video ${settings.duration}s` : ""}
+        </p>
+      ) : null}
       <p className="fineprint">
-        Enter to send · Shift+Enter for a new line · Video runs ask for approval before spending.
+        Enter to send · Shift+Enter for a new line · Bigger jobs show a plan for your approval first.
       </p>
     </div>
   );

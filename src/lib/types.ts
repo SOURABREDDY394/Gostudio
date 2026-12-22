@@ -25,6 +25,10 @@ export interface Turn {
   snapshot?: AgentResponseView;
   /** Local error (network / server), distinct from snapshot.error. */
   localError?: string;
+  /** Graceful in-thread notice (e.g. generation paused) — not an error. */
+  notice?: string;
+  /** Names of reference files attached to this turn. */
+  attachmentNames?: string[];
 }
 
 export interface ChatSettings {

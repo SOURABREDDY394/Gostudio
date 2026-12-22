@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { AgentArtifact } from "@fal-ai/client";
 import { artifactUrl } from "@/lib/snapshot";
 
@@ -17,8 +20,15 @@ export function ArtifactCard({
 }) {
   const url = artifactUrl(artifact);
   if (!url) return null;
+  const [copied, setCopied] = useState(false);
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(url); } catch { /* clipboard unavailable */ }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
   };
 
   return (
@@ -39,8 +49,8 @@ export function ArtifactCard({
         <button type="button" onClick={() => onRefine(artifact)}>
           Refine
         </button>
-        <button type="button" onClick={copyLink}>
-          Copy link
+        <button type="button" onClick={copyLink} aria-live="polite">
+          {copied ? "Copied ✓" : "Copy link"}
         </button>
         <span className="artifact-kind">{artifact.media_type}</span>
         {artifact.media_type === "image" ? (

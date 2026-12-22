@@ -347,3 +347,61 @@ header.app-header .spacer { flex: 1; }
   * { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- how to use this ---------- */
+.header-link { font-size: 15px; font-weight: 500; white-space: nowrap; }
+.howto {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: 72px; padding: 64px 0 8px; align-items: start;
+}
+.howto-head { grid-column: 1; }
+.howto-head h3 {
+  font-family: var(--font-display), Georgia, serif; font-weight: 400;
+  font-size: clamp(32px, 4vw, 44px); line-height: 1.12; margin: 0 0 14px;
+}
+.howto-head p { color: var(--muted); margin: 0; max-width: 400px; }
+.howto-steps { grid-column: 1; list-style: none; margin: 28px 0 0; padding: 0; }
+.howto-steps button {
+  display: flex; gap: 18px; align-items: baseline; width: 100%;
+  border: none; border-top: 1px solid var(--line); border-radius: 0;
+  background: transparent; text-align: left; padding: 16px 4px;
+  color: var(--ink); font-weight: 400;
+}
+.howto-steps li:last-child button { border-bottom: 1px solid var(--line); }
+.howto-steps button:hover { background: var(--soft); color: var(--ink); }
+.howto-steps button.active .what { color: var(--clay); }
+.howto-steps .no {
+  font-family: var(--font-display), Georgia, serif; font-style: italic;
+  font-size: 16px; color: var(--amber); flex: none; width: 26px;
+}
+.howto-steps .what { display: block; font-family: var(--font-display), Georgia, serif; font-size: 21px; line-height: 1.3; }
+.howto-steps .how { display: block; font-size: 15.5px; color: var(--muted); margin-top: 6px; max-width: 420px; }
+.howto-example {
+  grid-column: 2; grid-row: 1 / span 2;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 28px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+.example-tag { margin: 0; font-size: 14px; font-weight: 500; color: var(--olive); }
+.howto-example .user-bubble p { font-size: 22px; }
+.howto-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.howto-note { color: var(--muted); font-size: 15.5px; margin: 16px 0 0; }
+.example-plate .plate-art {
+  height: 220px; border: 1px solid var(--line); border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 88%, rgba(61,44,32,.55), transparent 70%),
+    linear-gradient(180deg, #f6e8dc 0%, #e9c9a8 42%, #a85b38 78%, #6d7250 100%);
+}
+.paused-card {
+  background: var(--soft); border-radius: var(--radius); padding: 22px 24px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.paused-card .who { font-size: 14px; font-weight: 500; color: var(--muted); }
+.paused-card p { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 21px; line-height: 1.4; }
+.paused-card .paused-hint { font-family: inherit; font-size: 15.5px; color: var(--muted); }
+.turn-attachments { color: var(--muted); font-size: 14.5px; margin: 8px 0 0; }
+.attachment-thumb { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); vertical-align: middle; }
+@media (max-width: 860px) {
+  .howto { grid-template-columns: 1fr; padding-top: 48px; }
+  .howto-example { grid-column: 1; grid-row: auto; margin-top: 36px; padding: 22px; }
+}

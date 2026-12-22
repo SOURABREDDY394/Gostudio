@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { AgentPlanBlock } from "@fal-ai/client";
 
 /**
@@ -10,15 +13,16 @@ export function PlanCard({
   onRun,
 }: {
   plan: AgentPlanBlock;
-  onRun: (plan: AgentPlanBlock) => void;
+  onRun: (plan: AgentPlanBlock) => Promise<void> | void;
 }) {
+  const [state, setState] = useState<"idle" | "running" | "started">("idle");
   return (
     <div className="plan-card">
       <h4>{plan.data.title ?? "Plan"}</h4>
       <p className="plan-meta">
         {plan.data.steps.length} steps
         {plan.data.steps.some((s) => s.requires_approval)
-          ? " · approval asked before paid steps"
+          ? " · approval asked before bigger steps"
           : " · runs in order, results land in this thread"}
       </p>
       <ol>
@@ -29,8 +33,16 @@ export function PlanCard({
           </li>
         ))}
       </ol>
-      <button type="button" onClick={() => onRun(plan)}>
-        Run plan
+      <button
+        type="button"
+        disabled={state !== "idle"}
+        onClick={async () => {
+          setState("running");
+          await onRun(plan);
+          setState("started");
+        }}
+      >
+        {state === "running" ? "Starting…" : state === "started" ? "Plan started — see below" : "Run plan"}
       </button>
     </div>
   );

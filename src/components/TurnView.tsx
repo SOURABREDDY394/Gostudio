@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { AgentAnswer, AgentArtifact, AgentPlanBlock } from "@fal-ai/client";
 import type { Turn } from "@/lib/types";
 import { isWorking } from "@/lib/snapshot";
@@ -20,6 +23,7 @@ export function TurnView({
   onAnimate,
   onRunPlan,
   onRetry,
+  onEditGoal,
 }: {
   turn: Turn;
   onAnswer: (responseId: string, requestId: string, answer: AgentAnswer) => void;
@@ -28,8 +32,10 @@ export function TurnView({
   onAnimate: (artifact: AgentArtifact) => void;
   onRunPlan: (plan: AgentPlanBlock) => void;
   onRetry: (turn: Turn) => void;
+  onEditGoal: (text: string) => void;
 }) {
   const snap = turn.snapshot;
+  const [cancelling, setCancelling] = useState(false);
   return (
     <section className="turn">
       <div className="user-bubble">
@@ -39,9 +45,27 @@ export function TurnView({
           <img key={url} src={url} alt="Reference" className="thumb" />
         ))}
         <p>{turn.userText}</p>
+        {turn.attachmentNames?.length ? (
+          <p className="turn-attachments">Attached: {turn.attachmentNames.join(", ")}</p>
+        ) : null}
       </div>
 
       {!snap && !turn.localError ? <p className="status">Sending…</p> : null}
+      {turn.notice ? (
+        <div className="paused-card" role="status">
+          <span className="who">Agent</span>
+          <p>{turn.notice}</p>
+          <p className="paused-hint">
+            Your goal stays here in the thread. Edit it, try again in a
+            little while, or read “How to use this” above to see the full flow.
+          </p>
+          <div className="howto-actions">
+            <button type="button" onClick={() => onRetry(turn)}>Try again</button>
+            <button type="button" onClick={() => onEditGoal(turn.userText)}>Edit this goal</button>
+            <a href="#how-to-use">How to use this</a>
+          </div>
+        </div>
+      ) : null}
       {turn.localError ? (
         <p className="status error">
           {turn.localError} <button onClick={() => onRetry(turn)}>Retry</button>
@@ -102,8 +126,12 @@ export function TurnView({
           })}
           {snap.error ? <p className="status error">{snap.error.message}</p> : null}
           {isWorking(snap) ? (
-            <button type="button" onClick={() => onCancel(snap.id)}>
-              Cancel
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => { setCancelling(true); onCancel(snap.id); }}
+            >
+              {cancelling ? "Cancelling…" : "Cancel"}
             </button>
           ) : null}
         </div>

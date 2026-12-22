@@ -62,7 +62,7 @@ export function checkTurn(ip: string): GuardResult {
       ok: false,
       status: 429,
       error:
-        "The live demo has reached today's generation budget. The demo video shows the full flow — or try again tomorrow.",
+        "Generation is paused in this preview right now. Your goal is saved in the thread — please try again shortly.",
     };
   }
 
@@ -71,7 +71,7 @@ export function checkTurn(ip: string): GuardResult {
     return {
       ok: false,
       status: 429,
-      error: "Too many generations in a short window — give it a few minutes and try again.",
+      error: "That was a lot of requests at once — give it a few minutes and try again.",
     };
   }
 
@@ -95,4 +95,4 @@ export function isBalanceError(err: unknown): boolean {
 }
 
 export const BALANCE_ERROR_MESSAGE =
-  "The demo's fal credits are used up for now, so new generations are paused. The demo video shows the full flow end to end.";
+  "Generation is paused in this preview right now. Your goal is saved in the thread — please try again shortly.";

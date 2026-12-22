@@ -5,6 +5,7 @@ import type { AgentAnswer, AgentArtifact, AgentPlanBlock } from "@fal-ai/client"
 import type { ChatSettings, Turn } from "@/lib/types";
 import { isStopped } from "@/lib/snapshot";
 import { Composer } from "@/components/Composer";
+import { HowToUse } from "@/components/HowToUse";
 import { TurnView } from "@/components/TurnView";
 import { artifactUrl } from "@/lib/snapshot";
 
@@ -78,7 +79,8 @@ export default function Page() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [resuming, setResuming] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [draft, setDraft] = useState<string | undefined>();
+  const [draft, setDraft] = useState<{ text: string; nonce: number } | undefined>();
+  const [banner, setBanner] = useState<string | undefined>();
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateTurn = useCallback((localId: string, patch: Partial<Turn>) => {
@@ -111,7 +113,7 @@ export default function Page() {
       const localId = crypto.randomUUID();
       setStarting(true);
       const imageUrls: string[] = [];
-      setTurns((prev) => [...prev, { localId, userText: text, imageUrls: [] }]);
+      setTurns((prev) => [...prev, { localId, userText: text, imageUrls: [], attachmentNames: files.map((f) => f.name) }]);
       try {
         for (const file of files) {
           const form = new FormData();
@@ -141,9 +143,10 @@ export default function Page() {
         updateTurn(localId, { responseId });
         poll(localId, responseId);
       } catch (err) {
-        updateTurn(localId, {
-          localError: err instanceof Error ? err.message : "Failed to start task",
-        });
+        const message = err instanceof Error ? err.message : "Failed to start task";
+        // Paused preview reads as an agent reply, not a dead error.
+        if (/paused/i.test(message)) updateTurn(localId, { notice: message });
+        else updateTurn(localId, { localError: message });
       } finally {
         setStarting(false);
       }
@@ -168,7 +171,7 @@ export default function Page() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ conversationId: convId }),
         });
-        if (!res.ok) { setTurns([]); return; }
+        if (!res.ok) { setBanner("That chat could not be reopened just now — your current thread is untouched. Try again in a moment."); return; }
         const { items } = (await res.json()) as {
           items: Array<{
             type: string;
@@ -201,9 +204,7 @@ export default function Page() {
           if (!isStopped(snapshot)) poll(turn.localId, turn.responseId);
         }
       } catch {
-        // A failed rebuild just starts a fresh-looking thread; the
-        // conversation still exists server-side and New chat resets.
-        setTurns([]);
+        setBanner("That chat could not be reopened just now — your current thread is untouched. Try again in a moment.");
       } finally {
         setResuming(false);
       }
@@ -238,7 +239,15 @@ export default function Page() {
   // Running a plan creates a new agent response that executes the steps,
   // so it becomes its own turn and polls like any other turn.
   const runPlan = async (plan: AgentPlanBlock) => {
-    if (!conversationId) return;
+    if (!conversationId) {
+      setTurns((prev) => [...prev, {
+        localId: crypto.randomUUID(),
+        userText: `Run plan: ${plan.data.title ?? "Plan"}`,
+        imageUrls: [],
+        notice: "Generation is paused in this preview right now. Your plan is saved here — please try again shortly.",
+      }]);
+      return;
+    }
     const localId = crypto.randomUUID();
     setTurns((prev) => [
       ...prev,
@@ -259,9 +268,9 @@ export default function Page() {
       updateTurn(localId, { responseId });
       poll(localId, responseId);
     } catch (err) {
-      updateTurn(localId, {
-        localError: err instanceof Error ? err.message : "Failed to run plan",
-      });
+      const message = err instanceof Error ? err.message : "Failed to run plan";
+      if (/paused/i.test(message)) updateTurn(localId, { notice: message });
+      else updateTurn(localId, { localError: message });
     }
   };
 
@@ -281,12 +290,16 @@ export default function Page() {
           <span className="dot" />
           {busy ? "Agent working" : waiting ? "Waiting for you" : "Ready"}
         </span>
+        <a className="header-link" href="#how-to-use">How to use this</a>
         <button
           type="button"
           onClick={() => {
             setTurns([]);
             setConversationId(undefined);
+            setAttachedArtifact(undefined);
+            setBanner(undefined);
             localStorage.removeItem("gostudio:conversationId");
+            localStorage.removeItem("gostudio:active");
           }}
         >
           New chat
@@ -310,6 +323,11 @@ export default function Page() {
                     const next = history.filter((x) => x.id !== h.id);
                     setHistory(next);
                     writeHistory(next);
+                    if (h.id === conversationId) {
+                      setTurns([]);
+                      setConversationId(undefined);
+                      localStorage.removeItem("gostudio:conversationId");
+                    }
                   }}
                 >
                   ×
@@ -344,7 +362,7 @@ export default function Page() {
               ["A five-second film", "Waves at sunset, shot from a drone", "A 5-second video of waves crashing at sunset, drone shot"],
               ["Rework your own photo", "Attach a reference and ask for a watercolor", "Turn my uploaded photo into a watercolor illustration"],
             ].map(([what, how, goal], i) => (
-              <button key={goal} type="button" className="example" onClick={() => setDraft(goal)}>
+              <button key={goal} type="button" className="example" onClick={() => setDraft({ text: goal, nonce: Date.now() })}>
                 <span className="no">{String(i + 1).padStart(2, "0")}</span>
                 <span>
                   <span className="what">{what}</span>
@@ -355,6 +373,15 @@ export default function Page() {
           </div>
         </section>
       ) : null}
+
+      {banner ? (
+        <p className="attached-banner" role="status">
+          {banner}
+          <button type="button" onClick={() => setBanner(undefined)}>Dismiss</button>
+        </p>
+      ) : null}
+
+      <HowToUse onTryExample={(goal) => setDraft({ text: goal, nonce: Date.now() })} />
 
       {assets.length > 0 ? (
         <section className="assets" aria-label="Generated assets">
@@ -369,7 +396,10 @@ export default function Page() {
                   type="button"
                   className="asset-thumb"
                   title="Attach this result to refine it"
-                  onClick={() => setAttachedArtifact(artifact)}
+                  onClick={() => {
+                      setAttachedArtifact(artifact);
+                      setDraft({ text: "Change this: ", nonce: Date.now() });
+                    }}
                 >
                   {artifact.media_type === "video" ? (
                     <video src={url} muted playsInline preload="metadata" />
@@ -392,12 +422,16 @@ export default function Page() {
             turn={turn}
             onAnswer={(rid, reqId, ans) => answer(rid, reqId, ans as AgentAnswer)}
             onCancel={cancel}
-            onRefine={(artifact) => setAttachedArtifact(artifact)}
+            onRefine={(artifact) => {
+              setAttachedArtifact(artifact);
+              setDraft({ text: "Change this: ", nonce: Date.now() });
+            }}
             onAnimate={(artifact) =>
               submit("Animate this image into a short video", [], artifact.id)
             }
             onRunPlan={runPlan}
             onRetry={(t) => submit(t.userText, [])}
+            onEditGoal={(text) => setDraft({ text, nonce: Date.now() })}
           />
         ))}
       </div>
