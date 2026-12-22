@@ -329,17 +329,17 @@ export default function Page() {
         </div>
       ) : turns.length === 0 ? (
         <section className="hero">
-          <p className="kicker">Images · Video · Sound</p>
+          <p className="kicker">Pictures, video and sound — made to order</p>
           <h2>Describe it. <em>Watch it</em> get made.</h2>
           <p>
-            Give the agent a goal in plain words. It chooses the models, writes
-            the prompts and shows its work as it goes. Then refine the result
-            in the same thread, the way you would talk to a designer.
+            Tell it what you want, in plain words. It picks the right models,
+            writes the prompts and shows its work as it goes. Ask for changes
+            in the same chat, the way you would talk to a designer.
           </p>
           <div className="examples">
             <h3>Start with one of these</h3>
             {[
-              ["A product photograph", "Sneaker on a wet street at night, cinematic light", "Product photo of a sneaker on a neon-lit street, cinematic"],
+              ["A product photograph", "A sneaker on a wet street, early morning light", "Product photo of a sneaker on a wet street, early morning light"],
               ["Four logo directions", "For a coffee brand called Ember — quiet, minimal", "Logo concepts for a coffee brand called Ember, minimal, 4 options"],
               ["A five-second film", "Waves at sunset, shot from a drone", "A 5-second video of waves crashing at sunset, drone shot"],
               ["Rework your own photo", "Attach a reference and ask for a watercolor", "Turn my uploaded photo into a watercolor illustration"],
