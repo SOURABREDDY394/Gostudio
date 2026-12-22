@@ -1,99 +1,168 @@
-# Creative Agent — GoStudio.ai assignment
+# Creative Agent — GoStudio assignment
 
-An AI creative agent chat app built on the **fal Agent SDK**: describe a goal, watch the agent plan and work, and get images/videos inline in the thread — then refine, animate, or download them.
+**Live app:** https://gostudio-creative-agent-nu.vercel.app
 
-> Status: V1 feature-complete in code (chat loop, activity timeline, plan card,
-> approvals, upload/refine/animate, assets strip, history strip, refresh-resume, cost guardrails). UI type from the Forma Neon template (Comfortaa + Barlow).
-> Live generation is verified with the Day-0 smoke test once an AGENT-preset key
-> is configured. See `../plan.md` for the full build plan, scope, and milestones.
+A chat app for making images and short films with an AI agent, built on the
+fal Agent SDK. You describe what you want in plain words. The agent makes a
+plan, shows its work as it goes, and puts the result in the thread. Then you
+ask for changes in the same chat — warmer, tighter crop, animate this —
+instead of starting again.
 
-## How it works
+I built it this way because most creative tools ask you to learn models,
+settings and prompt tricks before you can make anything. A clear brief should
+be enough to start, the way you would brief a designer.
+
+## How to use it
+
+1. **Describe the goal.** Write it the way you would brief a designer:
+   subject, mood, format. Attach a reference image if you have one. If you do
+   not know where to start, the example goals on the page fill the composer
+   for you.
+2. **Read the plan.** The agent replies with a short plan before it runs
+   anything, so you can see what it understood.
+3. **Approve or adjust.** Approve the plan to run it, or reject it and say
+   what to change. Nothing runs without your say-so. If the agent needs a
+   detail from you, it asks in the thread instead of guessing.
+4. **Refine, animate, download.** Every result has Refine, Animate, Download
+   and Copy link actions. Refine attaches the result to your next message, so
+   "make it warmer" refers to the right image.
+
+The page also has a "How to use this" section with a worked example you can
+click through — plan card, approval buttons and result actions included —
+before you write anything yourself.
+
+## What is in it, and why
+
+- **Goal composer with reference attach.** One place to write, with optional
+  aspect ratio and video duration settings. The settings stay visible as a
+  plain summary line ("This run: aspect 9:16 · video 5s") so there is no
+  hidden state.
+- **Plan card with approve / reject.** The agent shows its steps first and
+  waits. This is the trust layer: you see the work before it happens.
+- **Live activity timeline.** Long generations feel broken when nothing
+  moves. The timeline shows each step the agent is on, with status, while it
+  works.
+- **Clarification and approval cards.** When the agent pauses to ask
+  something, the question appears as a card in the thread with clear
+  choices, and your answer continues the same run.
+- **Refine / Animate / Download / Copy link on every result.** A first result
+  is rarely final. Keeping the follow-up actions on the result itself keeps
+  the creative loop in one place.
+- **Assets strip.** All results from the conversation collected in one row,
+  so the thread works like a small project board, not just a chat log.
+- **History strip.** Past conversations are listed at the top. Switch between
+  them or remove one. Removing the open conversation clears the thread too,
+  so the page never shows a chat that no longer exists.
+- **Refresh resume.** Close the tab mid-generation and come back: the thread
+  rebuilds and a run still in progress simply continues updating.
+- **Honest states everywhere.** Every button responds. If generation is
+  paused in the preview, your goal stays saved in the thread with a clear
+  message and options to try again or edit it — never a dead button or a
+  raw error. Upload problems, failed reopening of an old chat, and cancelled
+  runs all say what happened in plain words.
+
+## How it is built
+
+Next.js (App Router) with React and TypeScript. The browser never talks to
+fal directly: every Agent SDK call happens in a server route handler, and
+all SDK access is wrapped in one module, `src/lib/fal.ts`.
 
 ```
-Browser ──POST /api/chat──▶ Next.js route ──agent.responses.create()──▶ fal Agent
-Browser ──GET /api/responses/:id (poll ~1.8s)──▶ agent.responses.retrieve()
-        ◀── snapshot (replace UI state: text, activity, operations, artifacts, pending inputs)
+Browser ──POST /api/chat──────────────▶ start a run
+Browser ──GET  /api/responses/:id─────▶ poll for updates (~1.8s)
+Browser ──POST /api/responses/:id─────▶ answer a question / approve / cancel
+Browser ──POST /api/plans/run─────────▶ run an approved plan
+Browser ──POST /api/upload────────────▶ upload a reference image
+Browser ──POST /api/conversations─────▶ rebuild a thread after refresh
+Browser ──GET  /api/health────────────▶ deploy check
 ```
 
-- The fal API key lives only on the server (`FAL_KEY`); the browser talks to route handlers.
-- Polling (not SSE) keeps every serverless call short while generations run for minutes server-side at fal. Snapshots are complete state, so the client replaces rather than appends.
-- Follow-ups reuse the fal `conversationId`; refinements reference prior artifacts with `fal.input_artifact`; uploads go through fal storage.
-- Clarification/approval cards are first-class: video generations pause for cost approval by default.
+A few decisions worth explaining:
 
-## SDK version pin (important)
+- **Polling instead of a held-open stream.** Each update from fal is
+  complete state, so the client replaces its view rather than appending to
+  it. Every server call stays short, generations can run for minutes, and a
+  refresh in the middle simply resumes. It is boring in the best way, and it
+  never loses a turn.
+- **One conversation, kept by the agent.** Follow-up turns reuse the same
+  conversation, and refinements point at the earlier result, so "warmer"
+  knows which image it means.
+- **Guardrails on the server** (`src/lib/guard.ts`). A per-visitor turn
+  limit (12 turns in 10 minutes) and a daily turn cap (60 by default) keep a
+  public preview from being hammered. When a limit trips, the reply is a
+  friendly in-thread message, not an error page.
+- **Optional passcode gate** (`src/middleware.ts`). Set a passcode in the
+  server environment and visitors pass it once to get a cookie. Leave it
+  unset and the app is open, which is what local development wants.
+- **Health check** (`/api/health`). One URL that confirms the deployment is
+  up and configured, so a setup problem is a ten-second diagnosis instead of
+  a failed generation.
+- **SDK version pin.** The project pins `@fal-ai/client@1.11.0-alpha.4`
+  exactly, because the Agent SDK (`createFalClient().agent`) exists in that
+  build and not in the later alphas or the stable release — I verified this
+  against the published packages. Keeping all SDK access in `src/lib/fal.ts`
+  means a future version swap is a one-file change.
 
-This project pins **`@fal-ai/client@1.11.0-alpha.4`** exactly. The Agent SDK (`createFalClient().agent`) exists in alpha.4 — verified against npm tarballs on 2026-12-19 — and is absent from alpha.5, alpha.6, and stable 1.11.0. All SDK access is wrapped in `src/lib/fal.ts`.
+## Design
 
-## Run locally
+The look comes from **Marigold Kitchen**, a template in Forma, my own
+template library — not a generic AI theme. Fraunces for display type, Karla
+for body text, regular and medium weights only.
 
-1. Create a fal API key with the **AGENT** permission preset (fal dashboard) and add credits.
-2. `cp .env.example .env.local` and set `FAL_KEY`.
-3. `npm install && npm run dev` (Node 22.22+).
+| Role   | Colour    |
+| ------ | --------- |
+| Paper  | `#faf6ef` |
+| Surface| `#fffdf8` |
+| Soft   | `#f6e8dc` |
+| Ink    | `#3d2c20` |
+| Muted  | `#7a675a` |
+| Line   | `#e7dac9` |
+| Clay   | `#a85b38` |
+| Olive  | `#6d7250` |
+| Amber  | `#c47b12` |
 
-## Deploy
+Warm paper background, brown ink, clay and olive accents. No neon, no
+gradients, no glow. The layout is one grid: headline and numbered example
+goals at the top, then thread, assets and composer sharing a single reading
+column so everything lines up. Labels are plain sentence case, written the
+way a person would say them.
 
-Vercel: import the repo, set `FAL_KEY` (and `DEMO_PASSCODE` to gate the public demo), Node 22 runtime. Set a spending cap in the fal dashboard — the demo spends real credits. After deploying, open `/api/health` on the live URL: it reports whether the key is configured (never the key itself), so a missing environment variable is a 10-second diagnosis instead of a failed generation.
+## Run it locally
 
-## Cost safety (the demo spends real credits)
+You need Node 22.22 or newer.
 
-fal bills **model runs only** (agent reasoning, sandbox and search are free), drawn from a **prepaid** balance — new fal accounts start at $0, with a $1 minimum top-up. Because billing is prepaid, the most a public demo can ever spend is the amount topped up; fal rejects requests once the balance falls below its lock threshold. On top of that hard cap, this app adds two brakes (`src/lib/guard.ts`): a per-IP rate limit (12 turns / 10 min) and a daily turn cap (`DEMO_DAILY_TURN_CAP`, default 60) that pauses new generations with a friendly message instead of spending. Video runs still pause for the visitor's approval (fal's default), and an exhausted balance returns a clear "credits used up" message rather than a raw error. In production the counters would move to a shared store (Supabase/Upstash) for an exact global cap; for a demo, the prepaid balance is the guarantee.
+```bash
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev
+```
 
-## Features (V1)
+Other scripts: `npm run typecheck` and `npm run build`.
 
-- [x] Goal → live agent activity → inline image/video results
-- [x] Follow-up turns with conversation context
-- [x] Clarification + approval cards, cancel, retry
-- [x] Reference image upload, Refine / Animate artifact actions
-- [x] Refresh resume (thread rebuilds from fal conversation items)
-- [x] Plan card, aspect/duration settings, assets strip, starter prompts
-- [x] Conversation history strip (list/switch/remove, localStorage) + refresh resume
+## Honest limitations
 
-## Roadmap (V2)
+- Plan steps are view-and-run in this version. You can approve or reject the
+  whole plan, but not edit individual steps yet.
+- Result links from fal expire after a while, so Download matters. The app
+  does not re-host results yet.
+- The guardrail counters live in server memory. That is fine for a preview;
+  an exact global cap across instances would need a shared store.
+- History is kept in your browser, so it does not follow you to another
+  device. Accounts would fix that.
+- If the server is not configured for generation, the app says so plainly
+  in the thread and keeps your goal saved, instead of failing silently.
 
-SSE streaming · editable plan steps · model picker · Supabase auth/library · final-artifact export pack · conversation forking · skill presets · pre-run cost estimates.
+## What I would build next (V2)
 
-## Write-up
+- Editable plan steps — change one step without rejecting the whole plan
+- A model picker, with the trade-offs explained in plain words
+- Streamed updates instead of polling, where the platform allows it
+- Accounts with a personal library, so history follows the user
+- An export pack that bundles the final results of a conversation
+- Conversation forking — try two directions from the same result
+- One-tap starting points like "Product ad" or "Logo pack"
 
-**User problems I focused on**
+---
 
-1. Creative tools make people learn models, prompts and settings before they
-   can make anything. A goal in plain words should be enough to start.
-2. Long generations feel broken when nothing moves. People need to see the
-   agent working — plan, model choices, progress — not a spinner.
-3. Spending is scary when it is invisible. Approvals before expensive runs and
-   a visible plan turn "will this cost me?" into a choice, not a surprise.
-4. A result is rarely final. Refining in-thread ("warmer", "9:16", "animate
-   this") keeps the creative loop in one place instead of restarting.
-
-**Features chosen, and why**
-
-- Goal composer with reference-image attach and starter prompts — first-run
-  guidance for people who do not know what to ask.
-- Live activity timeline + plan card — the trust layer: see the work, approve
-  the spend, then watch results land.
-- Clarification/approval cards as first-class UI — video pauses for cost
-  approval by default; without this the app hangs.
-- Refine / Animate / Download on every result, plus an assets strip — the
-  thread is the project, not a chat log.
-- Refresh-resume from fal conversations — a closed tab never loses a generation.
-- Cost guardrails (prepaid cap, per-IP rate limit, daily turn cap) — a public
-  demo must be safe to leave running.
-
-**One decision I would defend**
-
-Polling snapshots instead of a held-open stream. Each fal update is complete
-state, so the client replaces rather than appends — every server call stays
-short, generations can run for minutes, and a refresh mid-video simply
-resumes. It is boring in the best way, and it never loses a turn.
-
-**What I would improve with more time (V2)**
-
-Editable plan steps · model picker with pre-run cost estimates · SSE transport
-· Supabase auth + personal library · final-asset export pack · conversation
-forking · one-tap skill presets ("Product Ad", "Logo Pack").
-
-**Honest limitations**
-
-Artifact URLs from fal expire, so downloads matter; the demo re-hosts nothing
-yet. Rate-limit counters are in-memory (exact global caps need a shared store).
-Plan steps are view-and-run in V1, not yet editable.
+Built by Sourab Reddy Malla for the GoStudio Product Engineering Intern
+assignment. Happy to walk through any part of the code.
